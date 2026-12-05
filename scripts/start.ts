@@ -184,15 +184,28 @@ async function run() {
     "workers/outbox-publisher/index.ts"
   );
 
-  start(
-    "Admit Card Worker",
-    "workers/admit-card-worker/index.ts"
-  );
+    if (!process.argv.includes("--scenario-mode")) {
+    start(
+      "Admit Card Worker",
+      "workers/admit-card-worker/index.ts"
+    );
+  } else {
+    console.log("Scenario mode: Admit Card Worker managed by scenario runner");
+  }
 
   start(
     "Scan Worker",
     "workers/scan-worker/index.ts"
   );
+    start(
+    "API Gateway",
+    "gateway/index.ts"
+  );
+
+  await waitForPort(8080);
+
+  process.env.VITE_API_BASE_URL =
+    "http://127.0.0.1:8080";
 
   start(
     "React Frontend",
@@ -206,6 +219,7 @@ async function run() {
   console.log("PARIKSHAHUB PLATFORM STARTED");
   console.log("================================");
   console.log("Frontend: http://localhost:5173");
+  console.log("API Gateway: http://127.0.0.1:8080");
   console.log("RabbitMQ: http://localhost:15672");
   console.log("Press Ctrl+C to stop application");
 }
