@@ -9,7 +9,8 @@
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "scenarios": "tsx scenarios/run-all.ts"
+    "scenarios": "tsx scenarios/run-all.ts",
+    "dev": "tsx scripts/start.ts"
   },
   "keywords": [],
   "author": "",
