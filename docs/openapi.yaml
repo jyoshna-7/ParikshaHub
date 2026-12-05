@@ -1,0 +1,563 @@
+openapi: 3.0.3
+
+info:
+  title: ParikshaHub API
+  version: 1.0.0
+  description: >
+    Examination management platform for the fictional
+    Saptagiri State Recruitment Board.
+    This specification documents the core prototype APIs.
+
+servers:
+  - url: http://localhost:3001
+    description: Candidate Service
+  - url: http://localhost:3002
+    description: Payment Service
+  - url: http://localhost:3003
+    description: Allocation Service
+  - url: http://localhost:3004
+    description: Admit Card Service
+  - url: http://localhost:3005
+    description: Scan Service
+  - url: http://localhost:3006
+    description: Scoring Service
+
+tags:
+  - name: Candidates
+  - name: Payments
+  - name: Allocation
+  - name: Admit Cards
+  - name: Scanning
+  - name: Scoring
+
+paths:
+  /candidates:
+    post:
+      tags: [Candidates]
+      summary: Register a candidate
+      servers:
+        - url: http://localhost:3001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Candidate'
+      responses:
+        '201':
+          description: Candidate registered
+        '400':
+          description: Invalid candidate information
+        '409':
+          description: Duplicate candidate
+
+  /payments/initiate:
+    post:
+      tags: [Payments]
+      summary: Initiate an idempotent payment
+      servers:
+        - url: http://localhost:3002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidateId, idempotencyKey]
+              properties:
+                candidateId:
+                  type: string
+                  format: uuid
+                idempotencyKey:
+                  type: string
+      responses:
+        '200':
+          description: Existing or successful payment response
+        '201':
+          description: Payment initiated
+        '400':
+          description: Invalid request
+        '404':
+          description: Candidate not found
+
+  /payments/webhook:
+    post:
+      tags: [Payments]
+      summary: Process a signed payment callback
+      servers:
+        - url: http://localhost:3002
+      security:
+        - WebhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - paymentId
+                - gatewayPaymentId
+                - status
+              properties:
+                paymentId:
+                  type: string
+                  format: uuid
+                gatewayPaymentId:
+                  type: string
+                status:
+                  type: string
+                  enum: [SUCCESS, FAILED]
+      responses:
+        '200':
+          description: Callback processed or duplicate ignored
+        '401':
+          description: Invalid or missing signature
+        '409':
+          description: Conflicting payment state
+
+  /centres:
+    servers:
+      - url: http://localhost:3003
+    get:
+      tags: [Allocation]
+      summary: List examination centres
+      responses:
+        '200':
+          description: Examination centre list
+    post:
+      tags: [Allocation]
+      summary: Create an examination centre
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Centre'
+      responses:
+        '201':
+          description: Centre created
+        '400':
+          description: Invalid centre information
+
+  /shifts:
+    servers:
+      - url: http://localhost:3003
+    get:
+      tags: [Allocation]
+      summary: List examination shifts
+      responses:
+        '200':
+          description: Examination shift list
+    post:
+      tags: [Allocation]
+      summary: Create an examination shift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Shift'
+      responses:
+        '201':
+          description: Shift created
+        '400':
+          description: Invalid shift information
+
+  /allocations:
+    servers:
+      - url: http://localhost:3003
+    get:
+      tags: [Allocation]
+      summary: List candidate allocations
+      responses:
+        '200':
+          description: Allocation list
+    post:
+      tags: [Allocation]
+      summary: Allocate an eligible candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidateId]
+              properties:
+                candidateId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Existing allocation
+        '201':
+          description: Candidate allocated
+        '403':
+          description: Payment eligibility not satisfied
+        '409':
+          description: No suitable seat available
+
+  /verify/{token}:
+    get:
+      tags: [Admit Cards]
+      summary: Verify an admit card QR token
+      servers:
+        - url: http://localhost:3004
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                  message:
+                    type: string
+                  version:
+                    type: integer
+                  generatedAt:
+                    type: string
+                    format: date-time
+        '404':
+          description: Verification token not found
+
+  /scan-batches:
+    post:
+      tags: [Scanning]
+      summary: Create or resume a scanning batch
+      servers:
+        - url: http://localhost:3005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - hubId
+                - externalBatchId
+                - expectedSheets
+              properties:
+                hubId:
+                  type: string
+                externalBatchId:
+                  type: string
+                expectedSheets:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Existing batch returned
+        '201':
+          description: Batch created
+
+  /scan-batches/{batchId}:
+    get:
+      tags: [Scanning]
+      summary: Retrieve batch progress and missing sheets
+      servers:
+        - url: http://localhost:3005
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Batch progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  batch:
+                    type: object
+                  uploadedCount:
+                    type: integer
+                  missingSheets:
+                    type: array
+                    items:
+                      type: integer
+        '404':
+          description: Batch not found
+
+  /scan-batches/{batchId}/sheets:
+    post:
+      tags: [Scanning]
+      summary: Upload an answer sheet
+      servers:
+        - url: http://localhost:3005
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - candidateId
+                - shiftId
+                - sheetNumber
+                - content
+              properties:
+                candidateId:
+                  type: string
+                  format: uuid
+                shiftId:
+                  type: string
+                  format: uuid
+                sheetNumber:
+                  type: integer
+                  minimum: 1
+                content:
+                  type: string
+                  format: byte
+                  description: Base64 encoded answer sheet content
+      responses:
+        '200':
+          description: Duplicate upload ignored
+        '201':
+          description: Sheet uploaded
+        '400':
+          description: Invalid sheet information
+        '409':
+          description: Conflicting upload
+
+  /scan-batches/{batchId}/complete:
+    post:
+      tags: [Scanning]
+      summary: Complete a scanning batch
+      servers:
+        - url: http://localhost:3005
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Batch completed
+        '409':
+          description: Batch contains missing sheets
+
+  /answer-keys:
+    servers:
+      - url: http://localhost:3006
+    get:
+      tags: [Scoring]
+      summary: List answer key versions
+      responses:
+        '200':
+          description: Answer key list
+    post:
+      tags: [Scoring]
+      summary: Create a versioned answer key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, reason, keys]
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type: string
+                keys:
+                  type: object
+                  description: Answer keys indexed by shift ID
+                  additionalProperties:
+                    type: array
+                    minItems: 150
+                    maxItems: 150
+                    items:
+                      oneOf:
+                        - type: array
+                          items:
+                            type: string
+                            enum: [A, B, C, D]
+                        - type: string
+                          enum: [DROPPED]
+      responses:
+        '201':
+          description: Answer key created
+        '400':
+          description: Invalid answer key
+        '409':
+          description: Version already exists
+
+  /scoring/run/{version}:
+    post:
+      tags: [Scoring]
+      summary: Execute scoring and normalisation
+      servers:
+        - url: http://localhost:3006
+      parameters:
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Scoring completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keyVersion:
+                    type: integer
+                  normalisationVersion:
+                    type: integer
+                  scoredCandidates:
+                    type: integer
+                  message:
+                    type: string
+
+  /results/{candidateId}:
+    get:
+      tags: [Scoring]
+      summary: Retrieve candidate scoring history
+      servers:
+        - url: http://localhost:3006
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Candidate results and scoring history
+        '404':
+          description: Candidate result not found
+
+  /merit/{version}:
+    get:
+      tags: [Scoring]
+      summary: Retrieve a versioned merit list
+      servers:
+        - url: http://localhost:3006
+      parameters:
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Ranked candidate results
+
+components:
+  securitySchemes:
+    WebhookSignature:
+      type: apiKey
+      in: header
+      name: x-webhook-signature
+      description: HMAC SHA256 signature of the raw request body
+
+  parameters:
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    Version:
+      name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    Candidate:
+      type: object
+      required:
+        - name
+        - email
+        - dateOfBirth
+        - districtPreference1
+        - districtPreference2
+        - districtPreference3
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        dateOfBirth:
+          type: string
+          format: date
+        districtPreference1:
+          type: integer
+          minimum: 1
+          maximum: 30
+        districtPreference2:
+          type: integer
+          minimum: 1
+          maximum: 30
+        districtPreference3:
+          type: integer
+          minimum: 1
+          maximum: 30
+        needsGroundFloor:
+          type: boolean
+          default: false
+        needsScribe:
+          type: boolean
+          default: false
+        feeWaiver:
+          type: boolean
+          default: false
+
+    Centre:
+      type: object
+      required: [name, districtId, address]
+      properties:
+        name:
+          type: string
+        districtId:
+          type: integer
+          minimum: 1
+        address:
+          type: string
+        hasGroundFloor:
+          type: boolean
+          default: false
+        supportsScribe:
+          type: boolean
+          default: false
+
+    Shift:
+      type: object
+      required:
+        - centreId
+        - examDate
+        - shiftNumber
+        - capacity
+      properties:
+        centreId:
+          type: string
+          format: uuid
+        examDate:
+          type: string
+          format: date
+        shiftNumber:
+          type: integer
+          minimum: 1
+        capacity:
+          type: integer
+          minimum: 1
+        groundFloorCapacity:
+          type: integer
+          minimum: 0
+          default: 0
+        scribeCapacity:
+          type: integer
+          minimum: 0
+          default: 0
