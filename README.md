@@ -277,14 +277,20 @@ Role-based demo logins: Pending
 
 Walkthrough video: Pending
 
-## AI Usage
+## Development Approach
 
-AI assistance was used for architecture planning, code
-generation, debugging, test development and documentation.
+ParikshaHub was developed incrementally, with a focus on
+backend engineering, transactional consistency, asynchronous
+processing, fault tolerance and reliable system behaviour.
 
-Implemented workflows were checked through TypeScript
-compilation, API testing, database queries, frontend
-interaction and automated scenario execution.
+The development process involved API integration, database
+design, debugging, failure analysis and practical validation
+of critical examination workflows.
+
+AI-assisted development tools were used during implementation.
+The application was tested through API requests, database
+queries, frontend interactions, automated scenarios and
+controlled worker failure and recovery experiments.
 
 ## Author
 

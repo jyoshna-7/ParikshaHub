@@ -390,25 +390,26 @@ establish correctness at the full production scale.
 - Container-only fresh-clone startup is incomplete.
 - Public deployment is pending.
 
-## 15. AI Assistance and Verification
+## 15. Engineering Approach and Validation
 
-AI tools were used for architecture planning,
-implementation assistance, debugging, scenario
-development and documentation.
+The development approach focused on understanding business
+requirements, implementing reliable workflows and validating
+system behaviour under normal and failure conditions.
 
-The generated implementation was checked using:
+Practical engineering activities included:
 
-- TypeScript compilation.
-- Postman API requests.
-- PostgreSQL queries.
-- RabbitMQ queue inspection.
-- Frontend interaction.
-- PDF downloads and QR verification.
-- Automated scenario execution.
-- Controlled worker crash and restart.
+- Designing service responsibilities and database schemas.
+- Implementing and testing REST API workflows.
+- Validating database constraints and transaction consistency.
+- Troubleshooting service and infrastructure issues.
+- Testing concurrent allocation and duplicate prevention.
+- Verifying asynchronous processing and message delivery.
+- Executing controlled worker crash and recovery experiments.
+- Validating scoring accuracy and result versioning.
 
-The implementation was developed incrementally,
-with Git commits recording major milestones.
+AI assistance was used during development, including code
+generation and debugging. Implemented workflows were
+validated through practical testing and scenario execution.
 
 ## 16. Conclusion
 
