@@ -164,7 +164,7 @@ export default function App() {
     body?: unknown
   ) {
     const response = await fetch(
-      `http://localhost:${port}${path}`,
+      `${import.meta.env.VITE_API_BASE_URL || `http://localhost:${port}`}${import.meta.env.VITE_API_BASE_URL ? `/api/${port}` : ""}${path}`,
       {
         method,
         headers: {
@@ -485,7 +485,7 @@ export default function App() {
 
                 <button onClick={() =>
                   window.open(
-                    `http://localhost:3004/admit-cards/${candidateId}/download`,
+                    `${import.meta.env.VITE_API_BASE_URL ? `${import.meta.env.VITE_API_BASE_URL}/api/3004` : "http://localhost:3004"}/admit-cards/${candidateId}/download`,
                     "_blank"
                   )
                 }>
