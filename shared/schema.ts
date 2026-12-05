@@ -7,7 +7,9 @@ import {
   date,
   integer,
   check,
-  unique
+  unique,
+  jsonb,
+  index
 } from "drizzle-orm/pg-core";
 
 import { sql } from "drizzle-orm";
@@ -192,3 +194,168 @@ export const allocations = pgTable("allocations", {
     .defaultNow()
     .notNull()
 });
+
+// 6. Admit Cards Table
+
+export const admitCards = pgTable("admit_cards", {
+  id: uuid("id").defaultRandom().primaryKey(),
+
+  candidateId: uuid("candidate_id")
+    .notNull()
+    .references(() => candidates.id),
+
+  allocationId: uuid("allocation_id")
+    .notNull()
+    .references(() => allocations.id),
+
+  version: integer("version")
+    .default(1)
+    .notNull(),
+
+  status: varchar("status", { length: 30 })
+    .default("PENDING")
+    .notNull(),
+
+  objectKey: varchar("object_key", { length: 500 })
+    .unique(),
+
+  verificationToken: uuid("verification_token")
+    .defaultRandom()
+    .notNull()
+    .unique(),
+
+  priority: integer("priority")
+    .default(0)
+    .notNull(),
+
+  attempts: integer("attempts")
+    .default(0)
+    .notNull(),
+
+  errorMessage: varchar("error_message", { length: 1000 }),
+
+  generatedAt: timestamp("generated_at", {
+    withTimezone: true
+  }),
+
+  invalidatedAt: timestamp("invalidated_at", {
+    withTimezone: true
+  }),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true
+  })
+    .defaultNow()
+    .notNull(),
+
+  updatedAt: timestamp("updated_at", {
+    withTimezone: true
+  })
+    .defaultNow()
+    .notNull()
+
+}, (table) => [
+  unique("admit_card_candidate_version_unique").on(
+    table.candidateId,
+    table.version
+  ),
+
+  check(
+    "admit_card_status_check",
+    sql`${table.status} IN (
+      'PENDING',
+      'PROCESSING',
+      'GENERATED',
+      'FAILED',
+      'INVALIDATED'
+    )`
+  ),
+
+  check(
+    "admit_card_version_check",
+    sql`${table.version} > 0`
+  ),
+
+  check(
+    "admit_card_attempts_check",
+    sql`${table.attempts} >= 0`
+  ),
+
+  check(
+    "admit_card_priority_check",
+    sql`${table.priority} BETWEEN 0 AND 10`
+  )
+]);
+
+// 7. Transactional Outbox Events Table
+
+export const outboxEvents = pgTable("outbox_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+
+  eventType: varchar("event_type", { length: 100 })
+    .notNull(),
+
+  eventVersion: integer("event_version")
+    .default(1)
+    .notNull(),
+
+  aggregateId: uuid("aggregate_id").notNull(),
+
+  correlationId: uuid("correlation_id")
+    .defaultRandom()
+    .notNull(),
+
+  payload: jsonb("payload").notNull(),
+
+  status: varchar("status", { length: 30 })
+    .default("PENDING")
+    .notNull(),
+
+  attempts: integer("attempts")
+    .default(0)
+    .notNull(),
+
+  nextAttemptAt: timestamp("next_attempt_at", {
+    withTimezone: true
+  })
+    .defaultNow()
+    .notNull(),
+
+  lastError: varchar("last_error", { length: 1000 }),
+
+  publishedAt: timestamp("published_at", {
+    withTimezone: true
+  }),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true
+  })
+    .defaultNow()
+    .notNull()
+
+}, (table) => [
+  check(
+    "outbox_status_check",
+    sql`${table.status} IN (
+      'PENDING',
+      'PUBLISHED',
+      'FAILED'
+    )`
+  ),
+
+  check(
+    "outbox_attempts_check",
+    sql`${table.attempts} >= 0`
+  ),
+
+  check(
+    "outbox_event_version_check",
+    sql`${table.eventVersion} > 0`
+  ),
+
+  index("outbox_pending_events_idx").on(
+    table.status,
+    table.nextAttemptAt,
+    table.createdAt
+  )
+]);

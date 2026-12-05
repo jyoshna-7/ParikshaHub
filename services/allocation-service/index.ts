@@ -11,7 +11,8 @@ import {
   payments,
   examCentres,
   examShifts,
-  allocations
+  allocations,
+  outboxEvents
 } from "../../shared/schema";
 
 import {
@@ -342,6 +343,20 @@ app.post("/allocations", async (req, res) => {
                 shiftId: shift.id
               })
               .returning();
+            // Create transactional outbox event
+
+await tx.insert(outboxEvents).values({
+  eventType: "CandidateAllocated",
+  eventVersion: 1,
+  aggregateId: allocation.id,
+  payload: {
+    candidateId: candidate.id,
+    allocationId: allocation.id,
+    centreId: centre.id,
+    shiftId: lockedShift.id
+  },
+  status: "PENDING"
+});
 
             return {
               status: 201,
