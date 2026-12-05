@@ -6,9 +6,9 @@ import { pool } from "../shared/db";
 
 const BASE = "http://localhost:3003";
 const runId = randomUUID();
-const district1 = 28;
-const district2 = 29;
-const district3 = 30;
+let district1: number;
+let district2: number;
+let district3: number;
 
 async function post(url: string, body: unknown) {
   const response = await fetch(url, {
@@ -102,6 +102,25 @@ async function allocate(candidateId: string) {
 }
 
 async function run() {
+      const available = await pool.query(`
+    SELECT district
+    FROM generate_series(1, 30) AS district
+    WHERE NOT EXISTS (
+      SELECT 1 FROM exam_centres
+      WHERE district_id = district
+    )
+    ORDER BY district DESC
+    LIMIT 3
+  `);
+
+  assert.ok(
+    available.rows.length >= 3,
+    "Not enough unused test districts"
+  );
+
+  district1 = available.rows[0].district;
+  district2 = available.rows[1].district;
+  district3 = available.rows[2].district;
   const shift1 = await createCentre(district1, 5);
   const shift2 = await createCentre(district2, 5);
 

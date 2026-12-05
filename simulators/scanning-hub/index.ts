@@ -1,7 +1,8 @@
 
-import { asc } from "drizzle-orm";
+import { asc, notExists, eq } from "drizzle-orm";
 import { db, pool } from "../../shared/db";
-import { allocations } from "../../shared/schema";
+import { allocations, answerSheets } from "../../shared/schema";
+import { randomUUID } from "node:crypto";
 
 const BASE_URL =
   process.env.SCAN_SERVICE_URL ||
@@ -38,9 +39,21 @@ async function request(
 
 async function run() {
   const candidates = await db.select()
-    .from(allocations)
-    .orderBy(asc(allocations.id))
-    .limit(4);
+  .from(allocations)
+  .where(
+    notExists(
+      db.select()
+        .from(answerSheets)
+        .where(
+          eq(
+            answerSheets.candidateId,
+            allocations.candidateId
+          )
+        )
+    )
+  )
+  .orderBy(asc(allocations.id))
+  .limit(4);
 
   if (candidates.length < 4) {
     throw new Error(
@@ -50,7 +63,7 @@ async function run() {
 
   const batchData = {
     hubId: "HYDERABAD-HUB-01",
-    externalBatchId: "DEMO-BATCH-001",
+    externalBatchId: `DEMO-BATCH-${randomUUID()}`,
     expectedSheets: candidates.length
   };
 
