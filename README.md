@@ -151,19 +151,26 @@ been independently verified.
 
 ## Automated Scenario Tests
 
-Run the combined scenario runner:
+Start the platform in scenario mode:
+
+```bash
+npm run dev -- --scenario-mode
+```
+
+In a separate terminal, run:
 
 ```bash
 npm run scenarios
 ```
 
-The backend services, infrastructure, outbox publisher
-and scan worker must be running.
+To demonstrate admit card worker crash recovery:
 
-The normal admit card worker must be stopped before running
-the scenario suite. Scenario 4 manages its own worker
-processes to inject a controlled crash and verify recovery.
+```bash
+npx tsx scenarios/scenario-4.ts
+```
 
+Scenario mode allows the recovery test to manage its own
+admit card worker without stopping the remaining platform.
 Run individual scenarios:
 
 ```bash
