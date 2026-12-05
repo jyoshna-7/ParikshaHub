@@ -484,3 +484,44 @@ export const answerSheets = pgTable("answer_sheets", {
     table.status
   )
 ]);
+
+export const answerKeys = pgTable("answer_keys", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  version: integer("version").notNull().unique(),
+  keys: jsonb("keys").notNull(),
+  reason: varchar("reason", { length: 500 }).notNull(),
+  createdAt: timestamp("created_at", {
+    withTimezone: true
+  }).defaultNow().notNull()
+});
+
+export const examResults = pgTable("exam_results", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  sheetId: uuid("sheet_id").notNull()
+    .references(() => answerSheets.id),
+  candidateId: uuid("candidate_id").notNull()
+    .references(() => candidates.id),
+  shiftId: uuid("shift_id").notNull()
+    .references(() => examShifts.id),
+  keyVersion: integer("key_version").notNull()
+    .references(() => answerKeys.version),
+  normalisationVersion: integer("normalisation_version")
+    .notNull(),
+  rawMarks: integer("raw_marks_quarters").notNull(),
+  normalisedMarks: integer("normalised_marks_cents").notNull(),
+  correct: integer("correct").notNull(),
+  wrong: integer("wrong").notNull(),
+  blank: integer("blank").notNull(),
+  dropped: integer("dropped").notNull(),
+  rank: integer("rank").notNull(),
+  explanation: jsonb("explanation").notNull(),
+  createdAt: timestamp("created_at", {
+    withTimezone: true
+  }).defaultNow().notNull()
+}, table => [
+  unique("result_sheet_version_unique").on(
+    table.sheetId,
+    table.keyVersion,
+    table.normalisationVersion
+  )
+]);
