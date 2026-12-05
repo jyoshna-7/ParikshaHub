@@ -52,11 +52,18 @@ async function publishNextEvent(channel: RabbitChannel) {
     };
 
     try {
-      if (event.eventType !== "CandidateAllocated") {
-        throw new Error(
-          `Unsupported event type: ${event.eventType}`
-        );
-      }
+      const targetQueue =
+  event.eventType === "CandidateAllocated"
+    ? QUEUES.ADMIT_CARD_GENERATE
+    : event.eventType === "AnswerSheetUploaded"
+      ? QUEUES.SCAN_PROCESS
+      : null;
+
+if (!targetQueue) {
+  throw new Error(
+    `Unsupported event type: ${event.eventType}`
+  );
+}
 
       await new Promise<void>((resolve, reject) => {
         let returned = false;
@@ -71,7 +78,7 @@ async function publishNextEvent(channel: RabbitChannel) {
 
         try {
           channel.sendToQueue(
-            QUEUES.ADMIT_CARD_GENERATE,
+            targetQueue,
             Buffer.from(JSON.stringify(message)),
             {
               persistent: true,

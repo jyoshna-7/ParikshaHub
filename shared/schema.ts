@@ -359,3 +359,128 @@ export const outboxEvents = pgTable("outbox_events", {
     table.createdAt
   )
 ]);
+
+export const scanBatches = pgTable("scan_batches", {
+  id: uuid("id").defaultRandom().primaryKey(),
+
+  hubId: varchar("hub_id", {
+    length: 100
+  }).notNull(),
+
+  externalBatchId: varchar("external_batch_id", {
+    length: 150
+  }).notNull(),
+
+  expectedSheets: integer("expected_sheets").notNull(),
+
+  status: varchar("status", {
+    length: 30
+  }).default("UPLOADING").notNull(),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true
+  }).defaultNow().notNull(),
+
+  completedAt: timestamp("completed_at", {
+    withTimezone: true
+  })
+
+}, (table) => [
+  unique("scan_batch_hub_external_unique").on(
+    table.hubId,
+    table.externalBatchId
+  ),
+
+  check(
+    "scan_batch_expected_sheets_check",
+    sql`${table.expectedSheets} > 0`
+  ),
+
+  check(
+    "scan_batch_status_check",
+    sql`${table.status} IN ('UPLOADING', 'COMPLETED')`
+  )
+]);
+
+
+export const answerSheets = pgTable("answer_sheets", {
+  id: uuid("id").defaultRandom().primaryKey(),
+
+  batchId: uuid("batch_id")
+    .notNull()
+    .references(() => scanBatches.id),
+
+  candidateId: uuid("candidate_id")
+    .notNull()
+    .references(() => candidates.id),
+
+  shiftId: uuid("shift_id")
+    .notNull()
+    .references(() => examShifts.id),
+
+  sheetNumber: integer("sheet_number").notNull(),
+
+  objectKey: varchar("object_key", {
+    length: 500
+  }).notNull().unique(),
+
+  checksum: varchar("checksum", {
+    length: 64
+  }).notNull(),
+
+  answers: jsonb("answers"),
+
+  status: varchar("status", {
+    length: 30
+  }).default("UPLOADED").notNull(),
+
+  attempts: integer("attempts").default(0).notNull(),
+
+  errorMessage: varchar("error_message", {
+    length: 1000
+  }),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true
+  }).defaultNow().notNull(),
+
+  processedAt: timestamp("processed_at", {
+    withTimezone: true
+  })
+
+}, (table) => [
+  unique("answer_sheet_batch_number_unique").on(
+    table.batchId,
+    table.sheetNumber
+  ),
+
+  unique("answer_sheet_candidate_shift_unique").on(
+    table.candidateId,
+    table.shiftId
+  ),
+
+  check(
+    "answer_sheet_number_check",
+    sql`${table.sheetNumber} > 0`
+  ),
+
+  check(
+    "answer_sheet_attempts_check",
+    sql`${table.attempts} >= 0`
+  ),
+
+  check(
+    "answer_sheet_status_check",
+    sql`${table.status} IN (
+      'UPLOADED',
+      'PROCESSING',
+      'PROCESSED',
+      'REVIEW_REQUIRED',
+      'FAILED'
+    )`
+  ),
+
+  index("answer_sheet_status_idx").on(
+    table.status
+  )
+]);
