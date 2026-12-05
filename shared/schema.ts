@@ -5,8 +5,11 @@ import {
   boolean,
   timestamp,
   date,
-  integer
+  integer,
+  check
 } from "drizzle-orm/pg-core";
+
+import { sql } from "drizzle-orm";
 
 export const candidates = pgTable("candidates", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -68,7 +71,17 @@ export const payments = pgTable("payments", {
     .defaultNow()
     .notNull(),
 
-  updatedAt: timestamp("updated_at", { withTimezone: true })
+    updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .notNull()
-});
+}, (table) => [
+  check(
+    "payments_status_check",
+    sql`${table.status} IN ('PENDING', 'PAID', 'FAILED', 'WAIVED')`
+  ),
+
+  check(
+    "payments_amount_check",
+    sql`${table.amount} >= 0`
+  )
+]);
