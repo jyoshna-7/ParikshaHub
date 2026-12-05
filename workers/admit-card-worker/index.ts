@@ -261,10 +261,21 @@ async function processEvent(event: AllocationEvent) {
       `cards/${candidateId}/v${card.version}.pdf`;
 
     await uploadFile(
-      objectKey,
-      pdf,
-      "application/pdf"
+        objectKey,
+        pdf,
+        "application/pdf"
     );
+
+// Controlled crash for Scenario 4 testing only.
+if (
+  process.env.SCENARIO4_CRASH_CANDIDATE === candidateId
+) {
+  console.log(
+    "SCENARIO 4: Simulating worker crash after PDF upload"
+  );
+
+  process.exit(99);
+}
 
     await tx.update(admitCards)
       .set({
